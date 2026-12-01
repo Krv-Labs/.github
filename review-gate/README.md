@@ -10,7 +10,7 @@ Sorts a pull request into a review lane (`fast`, `standard` or `high`) from the 
 
 1. Each changed file takes the lane of the first `paths` rule whose glob matches it, or `standard` if none does. A rename takes the riskier of its old and new paths. Removing a low file is `standard`.
 2. The PR takes the highest lane among its files.
-3. A label in `highLabels`, or an AI review at `risk:high`, raises it to `high`. Nothing lowers a lane.
+3. A label in `highLabels`, or an AI review of the head commit at `risk:high`, raises it to `high`. Nothing lowers a lane.
 4. A PR whose files are all low is `fast` only if it is within `fast.maxLines` and `fast.maxFiles`, comes from a member or a `trustedBots` login, is not from a fork, and has an AI review of the head commit at `risk:low` with no Important findings. Otherwise it is `standard`.
 
 Approvals and AI reviews count only for the head commit.

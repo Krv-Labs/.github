@@ -65,62 +65,85 @@ export function standingVerdicts(reviews, head) {
   return { approvedOnHead, changesRequested };
 }
 
-export function decide({ pr, files, reviews }, options) {
-  const head = pr.head.sha;
-  const author = pr.user.login;
-  const reasons = [];
-  const notFast = [];
-
+function classifyFiles(files, rules) {
   let lane = "low";
   const byLane = { low: [], standard: [], high: [] };
   for (const file of files) {
-    const { lane: fileLane, why } = classifyFile(file, options.paths);
+    const { lane: fileLane, why } = classifyFile(file, rules);
     byLane[fileLane].push(`${file.filename} (${why})`);
     lane = higher(lane, fileLane);
   }
+  return { lane, byLane };
+}
+
+function aiFastBlockers(ai, head) {
+  if (!ai) return ["no AI review yet"];
+  if (ai.commit !== head) return [`the AI review covers ${ai.commit.slice(0, 7)}, not the head ${head.slice(0, 7)}`];
+  const blockers = [];
+  if (ai.risk !== "low") blockers.push(`the AI review rated it risk:${ai.risk}`);
+  if (ai.important) blockers.push(`the AI review has ${ai.important} important finding(s)`);
+  return blockers;
+}
+
+function fastLaneBlockers({ pr, files, ai }, options) {
+  const blockers = [];
+  const lines = files.reduce((sum, file) => sum + (file.additions ?? 0) + (file.deletions ?? 0), 0);
+  if (lines > options.fast.maxLines) blockers.push(`${lines} changed lines (fast lane max ${options.fast.maxLines})`);
+  if (files.length > options.fast.maxFiles) blockers.push(`${files.length} files (fast lane max ${options.fast.maxFiles})`);
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name) blockers.push("opened from a fork");
+  if (!trustedAssociations.has(pr.author_association) && !options.trustedBots.includes(pr.user.login)) {
+    blockers.push(`author ${pr.user.login} is not a member or trusted bot`);
+  }
+  blockers.push(...aiFastBlockers(ai, pr.head.sha));
+  return blockers;
+}
+
+function highRiskReasons(byLane, pr, ai, highLabels = []) {
+  const reasons = [];
   if (byLane.high.length) reasons.push(`high-risk paths: ${byLane.high.join(", ")}`);
-  if (byLane.standard.length && lane === "standard") notFast.push(`not docs or tests: ${byLane.standard.slice(0, 5).join(", ")}${byLane.standard.length > 5 ? ` and ${byLane.standard.length - 5} more` : ""}`);
-
   const labels = (pr.labels ?? []).map((label) => label.name);
-  for (const { label, why } of options.highLabels ?? []) {
-    if (labels.includes(label)) {
-      lane = "high";
-      reasons.push(`labelled ${label} (${why})`);
-    }
+  for (const { label, why } of highLabels) {
+    if (labels.includes(label)) reasons.push(`labelled ${label} (${why})`);
+  }
+  if (ai?.commit === pr.head.sha && ai.risk === "high") reasons.push("the AI review rated it risk:high");
+  return reasons;
+}
+
+function selectLane({ pr, files, ai }, options) {
+  const { lane, byLane } = classifyFiles(files, options.paths);
+  const highReasons = highRiskReasons(byLane, pr, ai, options.highLabels);
+  if (highReasons.length) return { lane: "high", reasons: highReasons };
+
+  let notFast = [];
+  if (lane === "standard" && byLane.standard.length) {
+    const overflow = byLane.standard.length > 5 ? ` and ${byLane.standard.length - 5} more` : "";
+    notFast = [`not docs or tests: ${byLane.standard.slice(0, 5).join(", ")}${overflow}`];
+  } else if (lane === "low") {
+    notFast = fastLaneBlockers({ pr, files, ai }, options);
   }
 
+  if (!notFast.length) {
+    return { lane: "fast", reasons: ["docs or tests only, small, trusted author, clean AI review of the head commit"] };
+  }
+  return { lane: "standard", reasons: notFast };
+}
+
+export function decide({ pr, files, reviews }, options) {
+  const head = pr.head.sha;
+  const author = pr.user.login;
   const ai = latestAiReview(reviews, options.aiReviewer);
-  if (ai?.risk === "high") {
-    lane = "high";
-    reasons.push("the AI review rated it risk:high");
-  }
-
-  if (lane === "low") {
-    const lines = files.reduce((sum, file) => sum + (file.additions ?? 0) + (file.deletions ?? 0), 0);
-    if (lines > options.fast.maxLines) notFast.push(`${lines} changed lines (fast lane max ${options.fast.maxLines})`);
-    if (files.length > options.fast.maxFiles) notFast.push(`${files.length} files (fast lane max ${options.fast.maxFiles})`);
-    if (pr.head.repo?.full_name !== pr.base.repo.full_name) notFast.push("opened from a fork");
-    if (!trustedAssociations.has(pr.author_association) && !options.trustedBots.includes(author)) notFast.push(`author ${author} is not a member or trusted bot`);
-    if (!ai) notFast.push("no AI review yet");
-    else if (ai.commit !== head) notFast.push(`the AI review covers ${ai.commit.slice(0, 7)}, not the head ${head.slice(0, 7)}`);
-    else {
-      if (ai.risk !== "low") notFast.push(`the AI review rated it risk:${ai.risk}`);
-      if (ai.important) notFast.push(`the AI review has ${ai.important} important finding(s)`);
-    }
-  }
-
-  const finalLane = lane === "high" ? "high" : lane === "low" && !notFast.length ? "fast" : "standard";
-  if (finalLane === "standard") reasons.push(...notFast);
-  if (finalLane === "fast") reasons.push("docs or tests only, small, trusted author, clean AI review of the head commit");
+  const { lane, reasons } = selectLane({ pr, files, ai }, options);
 
   const { approvedOnHead, changesRequested } = standingVerdicts(reviews, head);
   const others = approvedOnHead.filter((login) => login !== author);
   const missing = [];
   if (changesRequested.length) missing.push(`changes requested by ${changesRequested.join(", ")}`);
-  if (finalLane === "standard" && !others.length) missing.push("a human approval of the head commit");
-  if (finalLane === "high" && !others.some((login) => options.highApprovers.includes(login))) missing.push(`an approval of the head commit from ${options.highApprovers.join(" or ")}`);
+  if (lane === "standard" && !others.length) missing.push("a human approval of the head commit");
+  if (lane === "high" && !others.some((login) => options.highApprovers.includes(login))) {
+    missing.push(`an approval of the head commit from ${options.highApprovers.join(" or ")}`);
+  }
 
-  return { lane: finalLane, reasons, wouldPass: !missing.length, missing, approvedBy: others, ai };
+  return { lane, reasons, wouldPass: !missing.length, missing, approvedBy: others, ai };
 }
 
 export function summary(result, pr) {

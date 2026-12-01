@@ -126,6 +126,14 @@ test("the AI review heading parses, and other bodies do not", () => {
   assert.equal(parseAiReview({ body: "looks fine", commit_id: HEAD }), null);
 });
 
+test("an AI review rating an older commit high does not force the new head into high", () => {
+  const docsResult = decide({ pr: pr(), files: [file("docs/a.md")], reviews: [ai("high", 0, OLD)] });
+  assert.equal(docsResult.lane, "standard");
+  const codeResult = decide({ pr: pr(), files: [file("src/App.tsx")], reviews: [ai("high", 0, OLD), human("someone-else", "APPROVED")] });
+  assert.equal(codeResult.lane, "standard");
+  assert.equal(codeResult.wouldPass, true);
+});
+
 test("a policy file loads when valid and is refused when a field is missing", () => {
   const dir = mkdtempSync(join(tmpdir(), "lane-"));
   const good = join(dir, "good.json");

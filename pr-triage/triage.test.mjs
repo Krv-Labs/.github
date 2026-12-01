@@ -19,6 +19,7 @@ import {
   nextMessage,
   overrideNote,
   parseAnswer,
+  runSummary,
   stripSummaryMeta,
   summary,
   tierFromLabels,
@@ -100,6 +101,11 @@ test("human overrides work up and down, respect cutoff timestamps, and keep agen
   assert.doesNotMatch(over2, /Review: light/);
   assert.match(over2, /Override: sgathrid set Review: none \(agent said Review: deep\)\./);
   assert.equal(agentTierFromSummary(over2), "T3");
+
+  assert.equal(
+    runSummary(config.checkName, { title: "Review: deep · waiting on eigensoup", summary: first }),
+    `### ${config.checkName} · Review: deep · waiting on eigensoup\n\n${first}\n`,
+  );
 });
 
 test("messages include base/head SHAs, GitHub context as data, and handle rebased commits", () => {

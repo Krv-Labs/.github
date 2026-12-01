@@ -466,11 +466,17 @@ export function canReuseCheck(current, fields) {
   return Boolean(current && (fields.status !== "in_progress" || current.status !== "completed"));
 }
 
+export const runSummary = (name, { title, summary }) => `### ${name} · ${title}\n\n${summary}\n`;
+
 export async function writeCheck(repo, pr, fields, name = config.checkName) {
   const [current] = await checkRunsNamed(repo, pr.head.sha, name);
   const body = { name, details_url: pr.html_url, ...fields };
   if (canReuseCheck(current, fields)) await gh("PATCH", `/repos/${repo}/check-runs/${current.id}`, body);
   else await gh("POST", `/repos/${repo}/check-runs`, { ...body, head_sha: pr.head.sha });
+  if (fields.status === "completed" && fields.output && process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, runSummary(name, fields.output));
+    console.log(`The ${name} check's full text is on this run's Summary page.`);
+  }
 }
 
 async function check(repo, pr, tier, body, session) {

@@ -1,0 +1,28 @@
+name: Verification contract
+description: >-
+  Checks that the repository meets the verification contract in this folder's
+  README: one verify entry point, the required profiles, the shared exit codes,
+  invariants with a scope and evidence, agent guidance and a ci gate job.
+inputs:
+  report:
+    description: '"true" lists the gaps and passes; anything else fails when there is a gap.'
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: "26"
+    - name: Check the verification contract
+      shell: bash
+      env:
+        CHECK: ${{ github.action_path }}/check.mjs
+        REPORT: ${{ inputs.report }}
+      run: |
+        set -uo pipefail
+        flag=""
+        if [ "${REPORT}" = "true" ]; then flag="--report"; fi
+        node "${CHECK}" . ${flag} | tee "${RUNNER_TEMP}/contract.txt"
+        status=${PIPESTATUS[0]}
+        { echo "## Verification contract"; echo; cat "${RUNNER_TEMP}/contract.txt"; } >> "${GITHUB_STEP_SUMMARY}"
+        exit "${status}"

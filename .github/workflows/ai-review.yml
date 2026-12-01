@@ -249,7 +249,7 @@ jobs:
           openai-api-key: ${{ startsWith(env.MODEL, 'gpt') && secrets.AZURE_OPENAI_API_KEY || secrets.AZURE_FOUNDRY_API_KEY }}
           responses-api-endpoint: https://krv-ai-${{ startsWith(env.MODEL, 'gpt') && 'review' || 'foundry' }}-eus2.openai.azure.com/openai/v1/responses
           model: ${{ env.MODEL }}
-          effort: ${{ startsWith(env.MODEL, 'gpt') && 'low' || '' }} # DeepSeek rejects reasoning.effort
+          effort: ${{ startsWith(env.MODEL, 'gpt') && 'medium' || '' }} # DeepSeek rejects reasoning.effort
           permission-profile: ":read-only"
           allow-bot-users: krv-agent[bot]
           output-schema: ${{ env.SCHEMA }}

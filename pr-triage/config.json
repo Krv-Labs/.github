@@ -1,0 +1,63 @@
+{
+  "checkName": "Review level",
+  "legacyCheckNames": [
+    "Triage"
+  ],
+  "priorityCheckName": "Priority",
+  "owners": [
+    "sgathrid",
+    "eigensoup",
+    "jeremy-wayland"
+  ],
+  "bots": [
+    "github-actions[bot]"
+  ],
+  "budgetCents": "2500",
+  "waitMinutes": 50,
+  "agent": "./agent/agent.md",
+  "environment": "./agent/environment.yaml",
+  "tiers": {
+    "T0": {
+      "label": "Review: none",
+      "color": "0e8a16",
+      "description": "Safe to merge once CI is green",
+      "looks": 0
+    },
+    "T1": {
+      "label": "Review: light",
+      "color": "79c0ff",
+      "description": "A few spots are worth checking / a light review from devs and agents",
+      "looks": 3
+    },
+    "T2": {
+      "label": "Review: careful",
+      "color": "f66a0a",
+      "description": "Multiple spots require checking, and/or an issue (not a nit) has been identified",
+      "looks": 6
+    },
+    "T3": {
+      "label": "Review: deep",
+      "color": "d1242f",
+      "description": "Someone should read all of it: split brain, incorrect code, or needs in-depth review",
+      "looks": 6
+    }
+  },
+  "priorities": {
+    "P0": {
+      "color": "512a97",
+      "description": "Drop other work: blocks a release, a customer or a live system"
+    },
+    "P1": {
+      "color": "8250df",
+      "description": "This sprint: committed and unblocked"
+    },
+    "P2": {
+      "color": "b392f0",
+      "description": "Planned, but not this sprint"
+    },
+    "P3": {
+      "color": "e2d9f3",
+      "description": "Nice to have; no rush"
+    }
+  }
+}

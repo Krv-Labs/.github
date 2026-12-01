@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "origin": {
+    "base_url": "https://api.anthropic.com",
+    "organization_id": "4d1fc902-9a7c-4976-8d39-af4013ba3b10",
+    "workspace_id": "wrkspc_011khpQjThsb95mM7wqgoSEk"
+  },
+  "resources": {
+    "./agent/agent.md": {
+      "kind": "agent",
+      "id": "agent_012FMRTWcbHxDsVLLucEHBT9",
+      "version": "6",
+      "hash": "0e5631135c7d92be4f3957256a815808",
+      "remote_hash": "c04915981316a7f5651b51c05097e0e1",
+      "stamp": "6"
+    },
+    "./agent/environment.yaml": {
+      "kind": "environment",
+      "id": "env_01BR7Yp7yTbUuyCnCaXTZQ4y",
+      "hash": "7cc812a8fc772500bf2bd8695db01fc9",
+      "remote_hash": "2ceaa05f3caf33f860035525eb30c500",
+      "stamp": "2026-12-01T05:35:44.466957Z"
+    },
+    "./agent/skills/graph": {
+      "kind": "skill",
+      "id": "skill_0162nwAqAeKKXhqJQZFRbkCH",
+      "version": "skver_01AMQoqFuzrFGSAoTJh6PkfW",
+      "hash": "578421098717016382aaef44e772e3a2",
+      "stamp": "skver_01AMQoqFuzrFGSAoTJh6PkfW"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+name: krv-pr-triage
+config:
+  type: cloud
+  networking:
+    type: unrestricted

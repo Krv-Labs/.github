@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, guidanceProblems, invariantProblems, profileProblems } from "./check.mjs";
+import { check, covers, guidanceProblems, invariantProblems, profileProblems } from "./check.mjs";
 
 const profiles = () => ({
   contract: 1,
@@ -95,4 +95,15 @@ test("the whole check reports a missing gate, missing guidance and a runner that
   assert.ok(check(repo({ agents: null })).includes("AGENTS.md is missing"));
   const noInvariants = check(repo({ listed: { contract: 1, invariants: [] } }));
   assert.deepEqual(noInvariants, ["the registry holds no invariants"]);
+});
+
+test("a scope entry is a literal path, a directory or a glob", () => {
+  const route = "app/api/users/[id]/route.ts";
+  assert.equal(covers(route, route), true);
+  assert.equal(covers("app/api/users/[id]", route), true);
+  assert.equal(covers("app/api/users/[id]/**", route), false);
+  assert.equal(covers("app/**/route.ts", route), true);
+  assert.equal(covers("app/api/user", route), false);
+  const one = { contract: 1, invariants: [{ ...invariants().invariants[0], scope: [route, "lib/{a,b}.ts"] }] };
+  assert.deepEqual(invariantProblems(one, [route, "lib/a.ts"]), []);
 });

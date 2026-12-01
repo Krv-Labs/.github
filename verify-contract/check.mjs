@@ -56,6 +56,10 @@ export function profileProblems(explained) {
   return found;
 }
 
+export function covers(entry, file) {
+  return file === entry || file.startsWith(`${entry}/`) || matchesGlob(file, entry);
+}
+
 export function invariantProblems(listed, files) {
   const found = [];
   if (listed?.contract !== CONTRACT) found.push(`invariants --json must report "contract": ${CONTRACT}`);
@@ -75,7 +79,7 @@ export function invariantProblems(listed, files) {
     const scope = Array.isArray(invariant.scope) ? invariant.scope : [];
     if (!scope.length) found.push(`${id} needs a scope: the files it covers`);
     for (const glob of scope) {
-      if (!files.some((file) => matchesGlob(file, glob))) found.push(`${id}: scope ${glob} matches no file`);
+      if (!files.some((file) => covers(glob, file))) found.push(`${id}: scope ${glob} matches no file`);
     }
     const evidence = Array.isArray(invariant.evidence) ? invariant.evidence : [];
     if (evidence.some((item) => typeof item?.kind !== "string" || typeof item?.ref !== "string")) found.push(`${id}: each evidence item needs kind and ref`);

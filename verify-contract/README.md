@@ -79,7 +79,7 @@ A repository may store its invariants in any format. These two commands translat
 ## 5. Invariants
 
 - ✔ `status` is one of `verified`, `partial`, `unverified`, `violated`.
-- ✔ `scope` lists the files the invariant covers, as globs that each match at least one file. A change to those files is a change to the invariant.
+- ✔ `scope` lists the files the invariant covers. Each entry is a file path, a directory, or a glob, and must cover at least one file. A change to those files is a change to the invariant. A path is tried literally first, so one that contains glob characters, such as a Next.js segment `users/[id]/route.ts`, needs no escaping. Inside a glob, `[id]` is a character class, and backslash escapes do not work: write the literal path or directory instead.
 - ✔ A `verified` or `partial` invariant cites at least one piece of evidence: a test, a model, a static rule or a named check.
 - The repository's own registry check fails when cited evidence no longer exists: a renamed, deleted or skipped test is not evidence. That check runs in `fast` and in CI.
 - A `partial`, `unverified` or `violated` invariant says what is missing and what happens next.

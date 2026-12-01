@@ -1,7 +1,7 @@
 name: 🤖 AI review (reusable)
 
 # Bug + security review of a PR on Azure OpenAI (Azure credits). Posts one comment
-# (updated on each push), sets a risk:low|med|high label, and fails when there is
+# (updated on each push), sets a risk:low|med|high label (unless `risk-labels: false`), and fails when there is
 # an Important finding. Callers: on pull_request [opened, synchronize, reopened,
 # ready_for_review]. Policy: kos "Engineering Review & Ownership Plan".
 # Skips lockfile/generated-only diffs and krv-agent[bot] PRs (a person reviews those). From round 4 on it re-reviews only the new commits.
@@ -30,6 +30,9 @@ on:
       as-review:
         type: boolean
         default: false # true = post a PR review (COMMENT) per round and never fail the job
+      risk-labels:
+        type: boolean
+        default: true # false = never add or change risk:low|med|high labels
     secrets:
       AZURE_OPENAI_API_KEY:
         required: true
@@ -366,6 +369,7 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL: ${{ vars.SLACK_REVIEW_CHANNEL }}
           AS_REVIEW: ${{ inputs.as-review }}
+          RISK_LABELS: ${{ inputs.risk-labels }}
         with:
           github-token: ${{ steps.app.outputs.token || github.token }}
           script: |
@@ -399,13 +403,15 @@ jobs:
                 : await github.rest.issues.createComment({ owner, repo, issue_number: pr, body });
             }
 
-            const colors = { low: '0e8a16', med: 'fbca04', high: 'd93f0b' };
-            for (const level of Object.keys(colors)) {
-              const name = `risk:${level}`;
-              try { await github.rest.issues.createLabel({ owner, repo, name, color: colors[level] }); } catch {}
-              if (level !== r.risk) { try { await github.rest.issues.removeLabel({ owner, repo, issue_number: pr, name }); } catch {} }
+            if (process.env.RISK_LABELS !== 'false') {
+              const colors = { low: '0e8a16', med: 'fbca04', high: 'd93f0b' };
+              for (const level of Object.keys(colors)) {
+                const name = `risk:${level}`;
+                try { await github.rest.issues.createLabel({ owner, repo, name, color: colors[level] }); } catch {}
+                if (level !== r.risk) { try { await github.rest.issues.removeLabel({ owner, repo, issue_number: pr, name }); } catch {} }
+              }
+              await github.rest.issues.addLabels({ owner, repo, issue_number: pr, labels: [`risk:${r.risk}`] });
             }
-            await github.rest.issues.addLabels({ owner, repo, issue_number: pr, labels: [`risk:${r.risk}`] });
 
             // Slack ping for risk:high / Important. Here (not a curl step) because setFailed below would skip a later step.
             // Who: requested reviewers (the area owner on agent PRs), else the PR author. Never blocks the review.

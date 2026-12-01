@@ -25,7 +25,7 @@ In renyi and erdos, each PR gets one Claude Managed Agent session for as long as
 - **Review: careful.** Multiple spots need checking, or it found a real issue (not a nit).
 - **Review: deep.** Someone should read all of it: split brain, incorrect code, or it needs in-depth review.
 
-Size alone never sets the level. The `Review level` check says why it chose that level and lists the places a reviewer should look. The agent runs again on every push and can move the level either way.
+Size alone never sets the level. The `Review level` check says why it chose that level and lists the places a reviewer should look. The same text is on the triage run's Summary page, since GitHub may list the check under another workflow in the Checks tab. The agent runs again on every push and can move the level either way.
 
 **To override it,** swap the `Review:` label. A person's choice wins until the next push. The check notes what the agent had said.
 

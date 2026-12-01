@@ -54,7 +54,7 @@ permissions: {}
 
 jobs:
   triage:
-    uses: Krv-Labs/.github/.github/workflows/pr-triage.yml@main
+    uses: Krv-Labs/.github/.github/workflows/pr-triage.yml@<commit on main>
     permissions:
       contents: read
       checks: write
@@ -62,6 +62,14 @@ jobs:
       issues: write
       actions: read
       id-token: write
+```
+
+Pin a full commit SHA. The scripts run at that same commit, so bumping the pin is how a repository takes a change. The `concurrency` group is optional here, but erdos requires every workflow to have one:
+
+```yaml
+concurrency:
+  group: pr-triage-${{ github.event.pull_request.number }}-${{ github.event_name }}-${{ github.event.action }}-${{ github.event.label.name }}
+  cancel-in-progress: true
 ```
 
 The repository also needs:

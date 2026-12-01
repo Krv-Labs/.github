@@ -1,15 +1,24 @@
 # PR triage
 
-Every pull request in renyi, erdos, erdos-cli, erdos-compute and erdos-infra gets two labels, each with its own check:
+Every Krv pull request carries two labels:
 
-| | Label | Who sets it | Blocks a merge? |
-|---|---|---|---|
-| **How much review** | `Review: none` · `light` · `careful` · `deep` | The triage agent. Anyone can change it. | Only `Review: deep`, until someone other than the author approves |
-| **How soon** | `P0` · `P1` · `P2` · `P3` | Inherited from the issue the PR closes, or set by hand | Never |
+| | Label | Meaning |
+|---|---|---|
+| **How much review** | `Review: none` · `light` · `careful` · `deep` | How much a person needs to look. `deep` needs an approval from someone other than the author. |
+| **How soon** | `P0` · `P1` · `P2` · `P3` | How urgent the work is. The same P labels mean the same thing on issues. |
+
+How they get set depends on the repository:
+
+| Repository | Review level | Priority |
+|---|---|---|
+| renyi, erdos | The triage agent, a Claude Managed Agent session started through Krv's Anthropic API for each PR. Anyone can override it. | This workflow: inherited from the issue the PR closes, or set by hand |
+| every other repo | The author, when opening the PR | The author: copied from the issue the PR closes, or set by hand |
+
+In the other repositories it is a writing convention: no workflow and no API calls. Their AGENTS.md or README says so.
 
 ## Review level
 
-The triage agent reads the diff, the code around it, its callers and tests, and the PR's checks and comments. Then it picks one level:
+In renyi and erdos, each PR gets one Claude Managed Agent session for as long as it is open. The session runs on Krv's Anthropic workspace and authenticates with GitHub's identity token (workload identity federation; no key is stored). It has a $25 spending cap per PR. The triage agent reads the diff, the code around it, its callers and tests, and the PR's checks and comments. Then it picks one level:
 
 - **Review: none.** Safe to merge once CI is green.
 - **Review: light.** A few spots are worth checking: a light review from devs and agents.
@@ -21,6 +30,8 @@ Size alone never sets the level. The `Review level` check says why it chose that
 **To override it,** swap the `Review:` label. A person's choice wins until the next push. The check notes what the agent had said.
 
 ## Priority
+
+In renyi and erdos, the `Priority` job applies these rules on every PR change. Elsewhere, the author follows them by hand:
 
 1. **Set by hand wins.** Put a `P0`–`P3` label on the PR and it stays.
 2. **Otherwise it's inherited.** The PR takes the most urgent P label among the issues it closes: `Closes #12` (or `Fixes`/`Resolves`) in the description, or an issue linked in the sidebar.
@@ -37,9 +48,9 @@ The `Priority` check says where the label came from: `P1 · from #12` or `P1 · 
 
 The same P labels mean the same thing on issues. Label names, colours and descriptions come from `config.json`. Each run puts them back in line, so every repository uses the same set.
 
-## Adding it to a repository
+## Adding the agent to a repository
 
-Add `.github/workflows/pr-triage.yml`:
+For a repository that should run the agent (today renyi and erdos), add `.github/workflows/pr-triage.yml`:
 
 ```yaml
 name: PR triage

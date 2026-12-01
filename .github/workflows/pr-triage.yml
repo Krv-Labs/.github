@@ -10,6 +10,7 @@ name: PR triage
 # - Priority: how soon it matters. P0-P3, from a label someone put on the PR,
 #   else the most urgent P label of the issues it closes. It never blocks.
 #
+# renyi and erdos call this; other repositories set both labels by hand.
 # A repository calls this from .github/workflows/pr-triage.yml (template in
 # pr-triage/README.md). The calling job grants the union of the permissions
 # below; each job here narrows it. Every job runs pr-triage/ from this

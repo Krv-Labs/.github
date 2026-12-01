@@ -56,7 +56,7 @@ test("labels are brought in line with the standard set", () => {
   assert.deepEqual(want.map((label) => label.name), ["Review: none", "Review: light", "Review: careful", "Review: deep", "P0", "P1", "P2", "P3"]);
   assert.deepEqual(labelFixes(want), []);
   const fixes = labelFixes([
-    { name: "p1", color: "D93F0B", description: "This sprint: committed and unblocked" },
+    { name: "p1", color: "8250DF", description: "This sprint: committed and unblocked" },
     { name: "Review: deep", color: "d93f0b", description: "old" },
     ...want.filter((label) => !["P1", "Review: deep", "P3"].includes(label.name)),
   ]);

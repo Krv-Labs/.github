@@ -13,7 +13,7 @@ Sorts a pull request into a review lane (`fast`, `standard` or `high`) from the 
 3. A label in `highLabels`, or an AI review of the head commit at `risk:high`, raises it to `high`. Nothing lowers a lane.
 4. A PR whose files are all low is `fast` only if it is within `fast.maxLines` and `fast.maxFiles`, comes from a member or a `trustedBots` login, is not from a fork, and has an AI review of the head commit at `risk:low` with no Important findings. Otherwise it is `standard`.
 
-Approvals and AI reviews count only for the head commit.
+Approvals count only for the head commit, and so does a clean AI review. An AI review at `risk:high` raises the lane only while it covers the head commit, unless the policy sets `"aiRisk": "latest"`: then a high rating stays until a newer AI review replaces it, so a push cannot clear it. Use `latest` where the AI review does not run again on every push.
 
 ## Policy file
 
@@ -34,7 +34,7 @@ Each repository keeps its own policy, by default at `.github/review-lane-policy.
 }
 ```
 
-`highLabels` is optional. Order matters in `paths`: put high rules first, then standard exceptions, then low. List `.github/**` as high so that edits to the policy and to the caller workflow need a high approver.
+`highLabels` and `aiRisk` (`"head"` by default, or `"latest"`) are optional. Order matters in `paths`: put high rules first, then standard exceptions, then low. List `.github/**` as high so that edits to the policy and to the caller workflow need a high approver.
 
 ## Calling it
 

@@ -134,6 +134,16 @@ test("an AI review rating an older commit high does not force the new head into 
   assert.equal(codeResult.wouldPass, true);
 });
 
+test("with aiRisk latest, a high rating stays until a newer AI review replaces it", () => {
+  const sticky = { ...policy, aiRisk: "latest" };
+  const stale = decideWith({ pr: pr(), files: [file("docs/a.md")], reviews: [ai("high", 0, OLD)] }, sticky);
+  assert.equal(stale.lane, "high");
+  assert.match(stale.reasons[0], /no later review has replaced it/);
+  const replaced = decideWith({ pr: pr(), files: [file("docs/a.md")], reviews: [ai("high", 0, OLD), ai("low")] }, sticky);
+  assert.equal(replaced.lane, "fast");
+  assert.equal(decideWith({ pr: pr(), files: [file("docs/a.md")], reviews: [ai("high")] }, sticky).lane, "high");
+});
+
 test("a policy file loads when valid and is refused when a field is missing", () => {
   const dir = mkdtempSync(join(tmpdir(), "lane-"));
   const good = join(dir, "good.json");
@@ -142,6 +152,9 @@ test("a policy file loads when valid and is refused when a field is missing", ()
   const bad = join(dir, "bad.json");
   writeFileSync(bad, JSON.stringify({ ...policy, highApprovers: [], paths: [{ lane: "fast", glob: "x" }] }));
   assert.throws(() => loadPolicy(bad), /highApprovers must name at least one login; every paths entry/);
+  const odd = join(dir, "odd.json");
+  writeFileSync(odd, JSON.stringify({ ...policy, aiRisk: "sticky" }));
+  assert.throws(() => loadPolicy(odd), /aiRisk must be "head" or "latest"/);
 });
 
 test("a repo with no highLabels ignores labels", () => {

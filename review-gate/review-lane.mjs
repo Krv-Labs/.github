@@ -11,6 +11,7 @@ export function loadPolicy(path) {
   if (typeof policy.aiReviewer !== "string") problems.push("aiReviewer must be a login");
   if (!Array.isArray(policy.paths) || policy.paths.some((rule) => !["low", "standard", "high"].includes(rule.lane) || typeof rule.glob !== "string" || typeof rule.why !== "string")) problems.push("every paths entry needs lane (low, standard or high), glob and why");
   if (policy.highLabels && policy.highLabels.some((rule) => typeof rule.label !== "string" || typeof rule.why !== "string")) problems.push("every highLabels entry needs label and why");
+  if (policy.aiRisk !== undefined && !["head", "latest"].includes(policy.aiRisk)) problems.push('aiRisk must be "head" or "latest"');
   if (problems.length) throw new Error(`${path}: ${problems.join("; ")}`);
   return policy;
 }
@@ -98,20 +99,23 @@ function fastLaneBlockers({ pr, files, ai }, options) {
   return blockers;
 }
 
-function highRiskReasons(byLane, pr, ai, highLabels = []) {
+function highRiskReasons(byLane, pr, ai, { highLabels = [], aiRisk = "head" }) {
   const reasons = [];
   if (byLane.high.length) reasons.push(`high-risk paths: ${byLane.high.join(", ")}`);
   const labels = (pr.labels ?? []).map((label) => label.name);
   for (const { label, why } of highLabels) {
     if (labels.includes(label)) reasons.push(`labelled ${label} (${why})`);
   }
-  if (ai?.commit === pr.head.sha && ai.risk === "high") reasons.push("the AI review rated it risk:high");
+  if (ai?.risk === "high") {
+    if (ai.commit === pr.head.sha) reasons.push("the AI review rated it risk:high");
+    else if (aiRisk === "latest") reasons.push(`the AI review of ${ai.commit.slice(0, 7)} rated it risk:high, and no later review has replaced it`);
+  }
   return reasons;
 }
 
 function selectLane({ pr, files, ai }, options) {
   const { lane, byLane } = classifyFiles(files, options.paths);
-  const highReasons = highRiskReasons(byLane, pr, ai, options.highLabels);
+  const highReasons = highRiskReasons(byLane, pr, ai, options);
   if (highReasons.length) return { lane: "high", reasons: highReasons };
 
   let notFast = [];

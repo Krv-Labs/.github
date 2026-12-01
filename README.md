@@ -38,6 +38,7 @@ This is the organization's shared `.github` repository:
 *   [`profile/README.md`](profile/README.md): the public profile shown at [github.com/Krv-Labs](https://github.com/Krv-Labs)
 *   [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE): default issue templates for all org repositories
 *   [`.github/workflows/`](.github/workflows): reusable GCP build, deploy and PR staging workflows
+*   [`pr-triage/`](pr-triage): PR labels used in every repo: how much review (`Review: none` to `deep`) and how soon (`P0` to `P3`)
 *   [`templates/`](templates): starter `Dockerfile` and `cloudbuild.yaml`
 *   [`docs/`](docs): CI/CD setup guides (Workload Identity Federation, staging environments)
 

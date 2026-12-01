@@ -1,0 +1,205 @@
+name: PR triage
+
+# Gives every pull request two labels, each with its own check (pr-triage/README.md):
+#
+# - Review level: how much a person needs to look. The triage agent
+#   (pr-triage/agent/agent.md), a Managed Agent session that lives as long as
+#   the PR, sets Review: none, light, careful or deep. Only deep blocks: it waits
+#   for an approval from someone other than the author. Anyone can swap the
+#   Review: label to override it.
+# - Priority: how soon it matters. P0-P3, from a label someone put on the PR,
+#   else the most urgent P label of the issues it closes. It never blocks.
+#
+# A repository calls this from .github/workflows/pr-triage.yml (template in
+# pr-triage/README.md). The calling job grants the union of the permissions
+# below; each job here narrows it. Every job runs pr-triage/ from this
+# repository at the commit the caller pinned, never from PR code. The agent
+# reads the code with a read-only token; this workflow, not the agent, writes
+# labels and checks. Claude access is workload identity federation through the
+# caller's ANTHROPIC_* variables: no key is stored.
+
+on:
+  workflow_call:
+
+permissions: {}
+
+env:
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  start:
+    name: 1. Start
+    if: github.event_name == 'pull_request' && contains(fromJSON('["opened","reopened","ready_for_review","synchronize"]'), github.event.action) && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: node pr-triage/triage.mjs start
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  triage:
+    name: 2. Agent reads PR
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: pr-triage-agent-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      issues: read
+      actions: read
+      id-token: write
+    outputs:
+      result: ${{ steps.agent.outputs.result }}
+    steps:
+      - if: github.event.action == 'synchronize'
+        name: Let a burst of pushes settle
+        run: sleep 60
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: npm ci --prefix pr-triage --no-audit --no-fund --ignore-scripts
+      - id: agent
+        run: node pr-triage/triage.mjs triage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt
+
+  post:
+    name: 3. Set level
+    needs: [start, triage]
+    if: always() && needs.start.result == 'success' && needs.triage.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pr-triage-post-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: node pr-triage/triage.mjs post
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.triage.outputs.result }}
+
+  gate:
+    name: Recheck
+    if: (github.event_name == 'pull_request_review' || (github.event.action == 'labeled' && startsWith(github.event.label.name, 'Review:') && github.actor != 'github-actions[bot]')) && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pr-triage-gate-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: node pr-triage/triage.mjs gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  priority:
+    name: Priority
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && (!contains(fromJSON('["labeled","unlabeled"]'), github.event.action) || contains(fromJSON('["P0","P1","P2","P3"]'), github.event.label.name))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pr-priority-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: node pr-triage/priority.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  close:
+    name: Clean up
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: pr-triage
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: npm ci --prefix pr-triage --no-audit --no-fund --ignore-scripts
+      - run: node pr-triage/triage.mjs close
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-identity.jwt

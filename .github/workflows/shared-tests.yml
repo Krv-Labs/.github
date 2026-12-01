@@ -1,17 +1,21 @@
 name: shared action tests
-# The review gate and the verification contract check judge other repositories,
+# The review gate, PR triage and the verification contract check judge other repositories,
 # so their rules are tested here on every change to them.
 on:
   pull_request:
     paths:
       - review-gate/**
       - verify-contract/**
+      - pr-triage/**
+      - .github/workflows/pr-triage.yml
       - .github/workflows/shared-tests.yml
   push:
     branches: [main]
     paths:
       - review-gate/**
       - verify-contract/**
+      - pr-triage/**
+      - .github/workflows/pr-triage.yml
       - .github/workflows/shared-tests.yml
 
 permissions:
@@ -28,4 +32,4 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "26"
-      - run: node --test review-gate/ verify-contract/
+      - run: node --test review-gate/ verify-contract/ pr-triage/

@@ -1,0 +1,69 @@
+name: Review gate (shadow)
+description: >-
+  Sorts the pull request into a review lane (fast, standard or high) from the
+  files it touches, labels it, and reports whether the gate would pass. Shadow
+  mode: it never fails the job.
+# The rules (review-lane.mjs) run at the commit the caller pinned this action to.
+# The policy is read from the calling repository's default branch, never from
+# the PR, so a PR cannot change the gate that judges it. README.md has the
+# caller workflow and the policy format.
+inputs:
+  policy-path:
+    description: Path of the policy file in the calling repository.
+    default: .github/review-lane-policy.json
+runs:
+  using: composite
+  steps:
+    - name: Check out the policy from the default branch
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ github.event.repository.default_branch }}
+        sparse-checkout: ${{ inputs.policy-path }}
+        sparse-checkout-cone-mode: false
+        path: .review-gate-policy
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: "26"
+    - name: Sort into a lane
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+        POLICY_PATH: ${{ inputs.policy-path }}
+        GATE: ${{ github.action_path }}/review-lane.mjs
+      run: |
+        set -euo pipefail
+        policy=".review-gate-policy/${POLICY_PATH}"
+        if [ ! -f "${policy}" ]; then
+          echo "::notice::${POLICY_PATH} is not on the default branch yet; nothing to do."
+          exit 0
+        fi
+        if [ -z "${PR}" ]; then
+          echo "::notice::this event names no pull request; nothing to do."
+          exit 0
+        fi
+        dir="${RUNNER_TEMP}/lane"
+        mkdir -p "${dir}"
+        gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" > "${dir}/pr.json"
+        if [ "$(jq -r .state "${dir}/pr.json")" != "open" ] || [ "$(jq -r .draft "${dir}/pr.json")" = "true" ]; then
+          echo "::notice::PR #${PR} is closed or a draft; nothing to do."
+          exit 0
+        fi
+        gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" > "${dir}/files.json"
+        gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls/${PR}/reviews" > "${dir}/reviews.json"
+        node "${GATE}" "${policy}" "${dir}/pr.json" "${dir}/files.json" "${dir}/reviews.json" > "${dir}/result.json"
+        jq -r .summary "${dir}/result.json" >> "${GITHUB_STEP_SUMMARY}"
+        lane="$(jq -r .lane "${dir}/result.json")"
+        echo "::notice::lane ${lane}, would pass: $(jq -r .wouldPass "${dir}/result.json")"
+        for name in fast standard high; do
+          if [ "${name}" = "${lane}" ]; then
+            gh label create "lane:${name}" --repo "${GITHUB_REPOSITORY}" \
+              --color "$(case ${name} in fast) echo 0e8a16;; standard) echo fbca04;; high) echo d93f0b;; esac)" \
+              --description "Review gate (shadow) lane" 2>/dev/null || true
+            gh pr edit "${PR}" --repo "${GITHUB_REPOSITORY}" --add-label "lane:${name}" || echo "::warning::could not label PR #${PR}"
+          elif jq -e --arg l "lane:${name}" '.labels[].name | select(. == $l)' "${dir}/pr.json" >/dev/null; then
+            gh pr edit "${PR}" --repo "${GITHUB_REPOSITORY}" --remove-label "lane:${name}" || true
+          fi
+        done

@@ -20,7 +20,7 @@ Our first project featured Riemannian curvature. Today, Krv Labs is built to hon
 ---
 
 ### Partners & Affiliations
-[![Y Combinator W27](https://img.shields.io/badge/Y%20Combinator-W27-F26625?style=for-the-badge&logo=ycombinator&logoColor=white)](https://www.ycombinator.com)
+[![Y Combinator](https://img.shields.io/badge/Y%20Combinator-F26625?style=for-the-badge&logo=ycombinator&logoColor=white)](https://www.ycombinator.com)
 [![NVIDIA Inception](https://img.shields.io/badge/NVIDIA%20Inception-76B900?style=for-the-badge&logo=nvidia&logoColor=white)](https://www.nvidia.com/en-us/startups/)
 [![Berkeley SkyDeck PAD-13](https://img.shields.io/badge/Berkeley%20SkyDeck-003262?style=for-the-badge&logo=universityofcaliforniaberkeley&logoColor=white)](https://skydeck.berkeley.edu/program/)
 [![TUM Venture Labs](https://img.shields.io/badge/TUM%20Venture%20Labs-3070B3?style=for-the-badge)](https://www.tum-venture-labs.de/labs/healthcare/)
